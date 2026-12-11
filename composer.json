@@ -15,7 +15,7 @@
         "source": "https://github.com/tvlooy/php-seccomp"
     },
     "require": {
-        "php": ">=7.0.0"
+        "php": ">=7.2.0"
     },
     "php-ext": {
         "extension-name": "seccomp",

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ]; then
+    if [ -e /usr/lib/php/php-maintscript-helper ]; then
+        . /usr/lib/php/php-maintscript-helper
+        php_invoke dismod __PHP_VERSION__ ALL seccomp
+    fi
+fi
+
+if [ "$1" = "purge" ]; then
+    inidir=/etc/php/__PHP_VERSION__/mods-available
+
+    rm -f "${inidir}/seccomp.ini"
+    if which ucf >/dev/null 2>&1; then
+        ucf --purge "${inidir}/seccomp.ini"
+    fi
+    if which ucfr >/dev/null 2>&1; then
+        ucfr --purge php__PHP_VERSION__-seccomp "${inidir}/seccomp.ini"
+    fi
+
+    if [ -d /etc/php ]; then
+        find /etc/php/ -type l -lname "${inidir}/seccomp.ini" -delete
+    fi
+fi
+
+exit 0

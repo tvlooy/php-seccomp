@@ -9,5 +9,5 @@ if test "$PHP_SECCOMP" != "no"; then
 
     PHP_ADD_LIBRARY(seccomp, 1, SECCOMP_SHARED_LIBADD)
     PHP_SUBST(SECCOMP_SHARED_LIBADD)
-    PHP_NEW_EXTENSION(seccomp, seccomp.c, $ext_shared)
+    PHP_NEW_EXTENSION(seccomp, seccomp.c, $ext_shared,,,, yes)
 fi

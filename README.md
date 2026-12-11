@@ -1,6 +1,6 @@
 # PHP seccomp
 
-A PHP extension that adds support for Linux
+A PHP Zend extension that adds support for Linux
 [seccomp-bpf](https://man7.org/linux/man-pages/man2/seccomp.2.html) and
 [landlock](https://man7.org/linux/man-pages/man7/landlock.7.html).
 
@@ -12,14 +12,14 @@ permanent: once applied, they can only be made stricter, never relaxed.
 
 - Linux >= 5.13 (for landlock)
 - libseccomp >= 2.5
-- PHP >= 7.0
+- PHP >= 7.2
 
 ## INI activation
 
-The extension overrides `sapi_module.pre_request_init` (PHP >= 8.5) to apply
-INI-based seccomp/landlock once, before the SAPI processes the request. This
-runs before POST data, cookies, and file uploads are read. On older PHP
-versions, INI activation falls back to RINIT.
+The extension is a Zend extension. Its `activate` hook runs during
+`zend_activate()`, before `sapi_activate()` reads POST data, cookies, and file
+uploads. INI-based seccomp/landlock is applied once on the first request and
+persists for the lifetime of the process.
 
 The `seccomp()` and `landlock()` PHP functions always work on any PHP version.
 
@@ -108,7 +108,7 @@ This gives a comma-separated list ready to paste into `linux.seccomp_allow`.
 Example with INI directives on the command line:
 
 ```sh
-php -dextension=seccomp \
+php -dzend_extension=seccomp.so \
     -dlinux.seccomp_action=kill \
     -dlinux.seccomp_allow='read,write,close,fstat,mmap,mprotect,munmap,brk,rt_sigaction,rt_sigprocmask,rt_sigreturn,exit_group,openat,newfstatat,ioctl,lseek,fcntl,futex,getpid,gettid,sysinfo,pselect6,getrandom,prlimit64,getdents64,prctl,getcwd' \
     -r 'echo gethostbyname("kernel.org");'
@@ -238,9 +238,9 @@ sudo make install
 Enable the extension:
 
 ```sh
-echo 'extension=seccomp' > /etc/php/8.3/mods-available/seccomp.ini
+echo 'zend_extension=seccomp' > /etc/php/8.3/mods-available/seccomp.ini
 phpenmod seccomp
-php -m | grep seccomp
+php -v | grep seccomp
 ```
 
 Run the tests:

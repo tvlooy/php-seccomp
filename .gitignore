@@ -1,4 +1,5 @@
 .deps
+.dep
 *.lo
 *.la
 .libs
@@ -37,3 +38,4 @@ tests/*.exp
 tests/*.log
 tests/*.sh
 *.core
+dist

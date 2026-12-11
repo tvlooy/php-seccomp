@@ -1,0 +1,11 @@
+Package: php-seccomp
+Version: ##VERSION##
+Depends: libseccomp2, ##PHP_DEPENDS##
+Priority: optional
+Section: php
+Architecture: ##ARCH##
+Maintainer: Tom Van Looy <tom@ctors.net>
+Homepage: https://github.com/tvlooy/php-seccomp
+Description: seccomp/landlock for PHP
+ Restricts system calls (seccomp-bpf) and filesystem access (landlock)
+ for PHP processes. Runs as a Zend extension.

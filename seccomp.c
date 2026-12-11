@@ -1,5 +1,8 @@
 /* seccomp.c */
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE 1
+#endif
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
@@ -10,12 +13,16 @@
 #include <seccomp.h>
 
 #include "php.h"
-#include "SAPI.h"
 #include "ext/standard/info.h"
 #include "ext/spl/spl_exceptions.h"
 #include "Zend/zend_exceptions.h"
 
 #include "php_seccomp.h"
+#include "Zend/zend_extensions.h"
+
+#if PHP_VERSION_ID < 80600
+#define zend_ini_string_literal(name) zend_ini_string((name), sizeof(name) - 1, 0)
+#endif
 
 /* Landlock access flags for newer ABI versions */
 #ifndef LANDLOCK_ACCESS_FS_REFER
@@ -45,9 +52,6 @@
 static zend_class_entry *seccomp_exception_ce;
 static zend_class_entry *landlock_exception_ce;
 
-#if PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80700
-static int (*orig_pre_request_init)(void) = NULL;
-#endif
 static int ini_activated = 0;
 
 static int landlock_abi = -1;
@@ -203,8 +207,8 @@ static int init_landlock_ini(void) {
         char *colon = strchr(directive, ':');
 
         if (colon == NULL || colon == directive) {
-            zend_error(E_ERROR, "Error parsing landlock directive: \"%s\"", directive);
             free(copy);
+            zend_error(E_ERROR, "Error parsing landlock directive: \"%s\"", directive);
             return 1;
         }
 
@@ -242,14 +246,14 @@ static int init_landlock_ini(void) {
 
         __u64 access = parse_landlock_permissions(permissions, landlock_abi);
         if (access == 0) {
-            zend_error(E_ERROR, "Invalid landlock permissions: \"%s\"", permissions);
             free(copy);
+            zend_error(E_ERROR, "Invalid landlock permissions: \"%s\"", permissions);
             return 1;
         }
 
         if (ensure_landlock_ruleset() != 0) {
-            zend_error(E_ERROR, "Failed to create landlock ruleset: %s", strerror(errno));
             free(copy);
+            zend_error(E_ERROR, "Failed to create landlock ruleset: %s", strerror(errno));
             return 1;
         }
 
@@ -353,16 +357,16 @@ static int init_seccomp_ini(void) {
         if (*syscall_name != '\0') {
             num = seccomp_syscall_resolve_name(syscall_name);
             if (num == __NR_SCMP_ERROR) {
-                zend_error(E_ERROR, "Unknown syscall: \"%s\"", syscall_name);
                 free(copy);
                 seccomp_release(ctx);
+                zend_error(E_ERROR, "Unknown syscall: \"%s\"", syscall_name);
                 return 1;
             }
 
             if (seccomp_rule_add(ctx, SCMP_ACT_ALLOW, num, 0) != 0) {
-                zend_error(E_ERROR, "Failed to add seccomp rule for \"%s\"", syscall_name);
                 free(copy);
                 seccomp_release(ctx);
+                zend_error(E_ERROR, "Failed to add seccomp rule for \"%s\"", syscall_name);
                 return 1;
             }
         }
@@ -373,60 +377,20 @@ static int init_seccomp_ini(void) {
     free(copy);
 
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
-        zend_error(E_ERROR, "Failed to set no_new_privs: %s", strerror(errno));
         seccomp_release(ctx);
+        zend_error(E_ERROR, "Failed to set no_new_privs: %s", strerror(errno));
         return 1;
     }
 
     if (seccomp_load(ctx) != 0) {
-        zend_error(E_ERROR, "Failed to load seccomp filter: %s", strerror(errno));
         seccomp_release(ctx);
+        zend_error(E_ERROR, "Failed to load seccomp filter: %s", strerror(errno));
         return 1;
     }
 
     seccomp_release(ctx);
 
     return 0;
-}
-
-#if PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80700
-static int seccomp_pre_request_init(void) {
-    if (!ini_activated) {
-        if (init_landlock_ini() != 0) {
-            return FAILURE;
-        }
-        if (init_seccomp_ini() != 0) {
-            return FAILURE;
-        }
-        ini_activated = 1;
-    }
-
-    if (orig_pre_request_init) {
-        return orig_pre_request_init();
-    }
-
-    return SUCCESS;
-}
-#elif PHP_VERSION_ID >= 80700
-PHP_CINIT_FUNCTION(seccomp) {
-    init_landlock_ini();
-    init_seccomp_ini();
-    ini_activated = 1;
-}
-#endif
-
-PHP_RINIT_FUNCTION(seccomp) {
-    if (!ini_activated) {
-        if (init_landlock_ini() != 0) {
-            return FAILURE;
-        }
-        if (init_seccomp_ini() != 0) {
-            return FAILURE;
-        }
-        ini_activated = 1;
-    }
-
-    return SUCCESS;
 }
 
 PHP_MINIT_FUNCTION(seccomp) {
@@ -440,11 +404,6 @@ PHP_MINIT_FUNCTION(seccomp) {
     REGISTER_LONG_CONSTANT("SECCOMP_ACT_ERRNO", SCMP_ACT_ERRNO(ENOSYS), CONST_CS | CONST_PERSISTENT);
     REGISTER_LONG_CONSTANT("SECCOMP_ACT_LOG", SCMP_ACT_LOG, CONST_CS | CONST_PERSISTENT);
     REGISTER_LONG_CONSTANT("SECCOMP_ACT_ALLOW", SCMP_ACT_ALLOW, CONST_CS | CONST_PERSISTENT);
-
-#if PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80700
-    orig_pre_request_init = sapi_module.pre_request_init;
-    sapi_module.pre_request_init = seccomp_pre_request_init;
-#endif
 
     return SUCCESS;
 }
@@ -473,23 +432,59 @@ PHP_MSHUTDOWN_FUNCTION(seccomp) {
     return SUCCESS;
 }
 
-zend_module_entry seccomp_module_entry = {
+static zend_module_entry seccomp_module_entry = {
     STANDARD_MODULE_HEADER,
     PHP_SECCOMP_EXTNAME,
     seccomp_functions,
     PHP_MINIT(seccomp),
     PHP_MSHUTDOWN(seccomp),
-    PHP_RINIT(seccomp),
+    NULL,
     NULL,
     PHP_MINFO(seccomp),
     PHP_SECCOMP_VERSION,
     STANDARD_MODULE_PROPERTIES
-#if PHP_VERSION_ID >= 80700
-    , .child_init_func = PHP_CINIT(seccomp)
-#endif
 };
 
-ZEND_GET_MODULE(seccomp)
+static int seccomp_zend_startup(zend_extension *ext) {
+    return zend_startup_module(&seccomp_module_entry);
+}
+
+static void seccomp_zend_activate(void) {
+    if (!ini_activated) {
+        if (init_landlock_ini() != 0) {
+            return;
+        }
+        if (init_seccomp_ini() != 0) {
+            return;
+        }
+        ini_activated = 1;
+    }
+}
+
+ZEND_DLEXPORT zend_extension_version_info extension_version_info = {
+    ZEND_EXTENSION_API_NO,
+    ZEND_EXTENSION_BUILD_ID
+};
+
+ZEND_DLEXPORT zend_extension zend_extension_entry = {
+    PHP_SECCOMP_EXTNAME,
+    PHP_SECCOMP_VERSION,
+    "Tom Van Looy",
+    "https://github.com/tvlooy/php-seccomp",
+    "ISC",
+    seccomp_zend_startup,
+    NULL,
+    seccomp_zend_activate,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    STANDARD_ZEND_EXTENSION_PROPERTIES
+};
 
 /* function seccomp(int $default_action, array $allowed_syscalls): bool */
 PHP_FUNCTION(seccomp) {

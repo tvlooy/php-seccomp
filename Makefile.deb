@@ -1,0 +1,34 @@
+TRIXIE_VERSIONS   := 8.6 8.5 8.4 8.3 8.2 8.1 8.0 7.4 7.3 7.2
+BOOKWORM_VERSIONS := 8.4 8.3 8.2 8.1 8.0 7.4 7.3 7.2
+VERSION           := $(shell awk -F'"' '/#define PHP_SECCOMP_VERSION/{print $$2}' php_seccomp.h)
+DIST              := dist
+
+TARGETS := $(foreach v,$(TRIXIE_VERSIONS),$v-trixie) \
+           $(foreach v,$(BOOKWORM_VERSIONS),$v-bookworm)
+
+.PHONY: all clean $(TARGETS) trixie bookworm
+
+all: $(TARGETS)
+
+$(TARGETS):
+	$(eval PHP := $(word 1,$(subst -, ,$@)))
+	$(eval DISTRO := $(word 2,$(subst -, ,$@)))
+	@if ls $(DIST)/php$(PHP)-seccomp_$(VERSION)*$(DISTRO)*.deb 1>/dev/null 2>&1; then \
+		echo "skip: php$(PHP)-seccomp $(VERSION) $(DISTRO) already built"; \
+	else \
+		mkdir -p $(DIST); \
+		docker run --rm \
+			-v "$(CURDIR):/src:ro" \
+			-v "$(CURDIR)/$(DIST):/dist" \
+			debian:$(DISTRO)-slim \
+			sh /src/DEBIAN/build.sh "$(PHP)" "$(VERSION)" "$(DISTRO)"; \
+	fi
+
+trixie:
+	$(MAKE) -f Makefile.deb $(foreach v,$(TRIXIE_VERSIONS),$v-trixie)
+
+bookworm:
+	$(MAKE) -f Makefile.deb $(foreach v,$(BOOKWORM_VERSIONS),$v-bookworm)
+
+clean:
+	rm -rf $(DIST)

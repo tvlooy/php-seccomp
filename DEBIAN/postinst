@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    if [ -e /usr/lib/php/php-maintscript-helper ]; then
+        . /usr/lib/php/php-maintscript-helper
+        php_invoke enmod __PHP_VERSION__ ALL seccomp
+    fi
+fi
+
+exit 0
