@@ -53,19 +53,27 @@ is the default action for syscalls not in the allow list. The second argument
 is an array of allowed syscall names (or numbers).
 
 ```php
-// Allow only basic I/O syscalls, kill on anything else
-seccomp(SECCOMP_ACT_KILL, [
+// Allow file I/O and basic process syscalls, return ENOSYS on anything else
+seccomp(SECCOMP_ACT_ERRNO, [
     'read', 'write', 'close', 'fstat', 'mmap', 'mprotect', 'munmap',
     'brk', 'rt_sigaction', 'rt_sigprocmask', 'rt_sigreturn',
-    'exit_group', 'openat', 'newfstatat',
+    'exit_group', 'openat', 'newfstatat', 'ioctl', 'lseek',
+    'fcntl', 'futex', 'getpid', 'gettid', 'sysinfo', 'pselect6',
+    'getrandom', 'prlimit64', 'getdents64', 'prctl', 'getcwd',
 ]);
 ```
 
-Return `ENOSYS` instead of killing (useful for debugging):
+Use `SECCOMP_ACT_KILL` to terminate the process on a blocked syscall. Start
+with `SECCOMP_ACT_ERRNO` to find which syscalls your application needs, then
+switch to `SECCOMP_ACT_KILL` once the allow list is complete:
 
 ```php
-seccomp(SECCOMP_ACT_ERRNO, [
-    'read', 'write', 'close', 'exit_group', ...
+seccomp(SECCOMP_ACT_KILL, [
+    'read', 'write', 'close', 'fstat', 'mmap', 'mprotect', 'munmap',
+    'brk', 'rt_sigaction', 'rt_sigprocmask', 'rt_sigreturn',
+    'exit_group', 'openat', 'newfstatat', 'ioctl', 'lseek',
+    'fcntl', 'futex', 'getpid', 'gettid', 'sysinfo', 'pselect6',
+    'getrandom', 'prlimit64', 'getdents64', 'prctl', 'getcwd',
 ]);
 ```
 
@@ -84,6 +92,27 @@ Seccomp filters are cumulative: each `seccomp()` call adds another filter
 layer. A syscall must pass all filters.
 
 If the call fails, a `SeccompException` (extends `RuntimeException`) is thrown.
+
+### Collecting syscalls with strace
+
+Use `strace` to collect all syscalls your script needs, then use the output
+as the `linux.seccomp_allow` value:
+
+```sh
+strace -f -o /tmp/trace.log php script.php
+awk -F'(' '{print $1}' /tmp/trace.log | awk '{print $2}' | sort -u | grep -v +++ | paste -sd, -
+```
+
+This gives a comma-separated list ready to paste into `linux.seccomp_allow`.
+
+Example with INI directives on the command line:
+
+```sh
+php -dextension=seccomp \
+    -dlinux.seccomp_action=kill \
+    -dlinux.seccomp_allow='read,write,close,fstat,mmap,mprotect,munmap,brk,rt_sigaction,rt_sigprocmask,rt_sigreturn,exit_group,openat,newfstatat,ioctl,lseek,fcntl,futex,getpid,gettid,sysinfo,pselect6,getrandom,prlimit64,getdents64,prctl,getcwd' \
+    -r 'echo gethostbyname("kernel.org");'
+```
 
 ### Debugging violations
 
