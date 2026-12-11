@@ -1,0 +1,29 @@
+{
+    "name": "ctors/seccomp",
+    "type": "php-ext",
+    "license": "ISC",
+    "description": "Linux seccomp-bpf and landlock support for PHP",
+    "homepage": "https://github.com/tvlooy/php-seccomp",
+    "authors": [
+        {
+            "name": "Tom Van Looy",
+            "email": "tom@ctors.net"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/tvlooy/php-seccomp/issues",
+        "source": "https://github.com/tvlooy/php-seccomp"
+    },
+    "require": {
+        "php": ">=7.0.0"
+    },
+    "php-ext": {
+        "extension-name": "seccomp",
+        "configure-options": [
+            {
+                "name": "enable-seccomp",
+                "description": "Enable seccomp/landlock"
+            }
+        ]
+    }
+}
