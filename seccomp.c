@@ -207,8 +207,8 @@ static int init_landlock_ini(void) {
         char *colon = strchr(directive, ':');
 
         if (colon == NULL || colon == directive) {
+            zend_error(E_ERROR, "Missing permissions for path \"%s\" (expected path:rwxc)", directive);
             free(copy);
-            zend_error(E_ERROR, "Error parsing landlock directive: \"%s\"", directive);
             return 1;
         }
 
@@ -246,8 +246,8 @@ static int init_landlock_ini(void) {
 
         __u64 access = parse_landlock_permissions(permissions, landlock_abi);
         if (access == 0) {
-            free(copy);
             zend_error(E_ERROR, "Invalid landlock permissions: \"%s\"", permissions);
+            free(copy);
             return 1;
         }
 
@@ -262,7 +262,6 @@ static int init_landlock_ini(void) {
         int fd = open(path, O_PATH | O_CLOEXEC);
         if (fd < 0) {
             int err = errno;
-            free(copy);
 
             switch (err) {
                 case ENOENT:
@@ -275,6 +274,7 @@ static int init_landlock_ini(void) {
                     zend_error(E_ERROR, "Failed to open path \"%s\": %s", path, strerror(err));
             }
 
+            free(copy);
             return 1;
         }
 
@@ -289,8 +289,8 @@ static int init_landlock_ini(void) {
 
         if (ret != 0) {
             int err = errno;
-            free(copy);
             zend_error(E_ERROR, "Failed to add landlock rule for \"%s\": %s", path, strerror(err));
+            free(copy);
             return 1;
         }
 
